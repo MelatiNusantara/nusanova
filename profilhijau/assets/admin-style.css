@@ -1378,3 +1378,95 @@ tr:last-child td { border-bottom: 0; }
     grid-column: auto;
   }
 }
+
+/* NSPK Admin List User: compact, responsive status/date/export toolbar. */
+.user-list-toolbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+  padding: 20px 24px;
+}
+
+.user-list-toolbar > div:first-child {
+  min-width: 0;
+  padding-top: 5px;
+}
+
+.user-list-toolbar .user-filter-box {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(140px, 165px) minmax(140px, 165px) minmax(150px, 185px);
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+}
+
+.user-list-toolbar .user-filter-box > input,
+.user-list-toolbar .user-filter-box > select {
+  min-width: 0;
+  width: 100%;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.user-list-toolbar .user-filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.user-list-toolbar .user-filter-actions .btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 12px;
+}
+
+@media (max-width: 1340px) {
+  .user-list-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 800px) {
+  .user-list-toolbar .user-filter-box {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .user-list-toolbar #userSearchInput,
+  .user-list-toolbar #userStatusFilter {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .user-list-toolbar { padding: 16px; }
+
+  .user-list-toolbar .user-filter-box {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .user-list-toolbar #userSearchInput,
+  .user-list-toolbar #userStatusFilter { grid-column: auto; }
+
+  .user-list-toolbar .user-filter-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .user-list-toolbar .user-filter-actions .btn { width: 100%; }
+  .user-list-toolbar #userExportExcelBtn { grid-column: 1 / -1; }
+}
