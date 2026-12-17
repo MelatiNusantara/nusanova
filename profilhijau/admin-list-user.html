@@ -22,6 +22,7 @@
       keyword: "",
       fromDate: "",
       toDate: "",
+      status: "",
       page: 1
     };
 
@@ -42,6 +43,44 @@
 
       const query = params.toString();
       return query ? `?${query}` : "";
+    }
+
+    function normalizeAssessmentUser(assessment) {
+      return {
+        ...assessment,
+        sector: assessment.sector || assessment.businessSector || assessment.businessType || "",
+        inputDate: assessment.inputDate || assessment.createdAt || assessment.submittedAt || assessment.updatedAt,
+        answers: getAssessmentAnswers(assessment)
+      };
+    }
+
+    async function loadUsersWithDrafts() {
+      const query = buildUserListQuery();
+      const usersPromise = adminFetch(`/api/admin/users${query}`);
+
+      // The existing Java admin user list may omit drafts. The assessments
+      // endpoint supplies them explicitly; the PHP backend supports status=DRAFT.
+      const draftsPromise = userListState.status === "SUBMITTED"
+        ? Promise.resolve([])
+        : adminFetch(`/api/admin/assessments${query ? `${query}&status=DRAFT` : "?status=DRAFT"}`);
+
+      const [users, drafts] = await Promise.all([usersPromise, draftsPromise]);
+      if (!Array.isArray(users) || !Array.isArray(drafts)) {
+        throw new Error("Format data user/assessment dari backend tidak valid.");
+      }
+
+      const merged = new Map();
+      users.forEach(user => merged.set(String(user.id), user));
+      drafts
+        .filter(assessment => String(assessment.status || "").trim().toUpperCase() === "DRAFT")
+        .forEach(assessment => {
+          const key = String(assessment.id);
+          const draft = normalizeAssessmentUser(assessment);
+          const listedUser = merged.get(key);
+          merged.set(key, listedUser ? { ...draft, ...listedUser, answers: listedUser.answers || draft.answers } : draft);
+        });
+
+      return Array.from(merged.values());
     }
 
     function getUserInputDate(user) {
@@ -108,8 +147,11 @@
       const users = cachedUsers || [];
 
       const keyword = normalizeText(userListState.keyword);
+      const selectedStatus = userListState.status;
 
       return users.filter(user => {
+        const statusMatch = !selectedStatus || String(user.status || "").trim().toUpperCase() === selectedStatus;
+
         const keywordMatch = !keyword || normalizeText([
           user.id,
           getBusinessName(user),
@@ -123,7 +165,7 @@
           user.status
         ].join(" ")).includes(keyword);
 
-        return keywordMatch && isUserMatchDateFilter(user);
+        return statusMatch && keywordMatch && isUserMatchDateFilter(user);
       });
     }
 
@@ -534,6 +576,10 @@ function buildExportData(users) {
     }
 
     async function fetchUserDashboardForExport(user) {
+      if (String(user?.status || "").toUpperCase() === "DRAFT" && user?.answers) {
+        return user;
+      }
+
       const userId = user?.id;
 
       if (!userId) {
@@ -579,7 +625,7 @@ function buildExportData(users) {
           batch.map(async user => {
             try {
               const fallbackUser = mergeUserWithDashboardDetail(user, {
-                answers: {}
+                answers: user?.answers || {}
               });
 
               const detailUser = await withTimeout(
@@ -594,7 +640,7 @@ function buildExportData(users) {
               console.error("Gagal ambil detail user:", user?.id, error);
 
               return mergeUserWithDashboardDetail(user, {
-                answers: {}
+                answers: user?.answers || {}
               });
 
             } finally {
@@ -619,9 +665,7 @@ function buildExportData(users) {
         return;
       }
 
-      const users = currentFilteredUsers.length
-        ? currentFilteredUsers
-        : getUsersForActiveFilter();
+      const users = getUsersForActiveFilter();
 
       if (!users.length) {
         alert("Tidak ada data user untuk diexport sesuai filter saat ini.");
@@ -676,6 +720,7 @@ function buildExportData(users) {
 
         const filterName = [
           userListState.keyword ? `keyword-${userListState.keyword}` : "",
+          userListState.status ? `status-${userListState.status.toLowerCase()}` : "",
           userListState.fromDate ? `from-${userListState.fromDate}` : "",
           userListState.toDate ? `to-${userListState.toDate}` : ""
         ]
@@ -744,6 +789,12 @@ function buildExportData(users) {
               aria-label="Tanggal akhir"
             >
 
+            <select id="userStatusFilter" aria-label="Filter status assessment">
+              <option value="" ${!userListState.status ? "selected" : ""}>Semua Status</option>
+              <option value="SUBMITTED" ${userListState.status === "SUBMITTED" ? "selected" : ""}>Submitted</option>
+              <option value="DRAFT" ${userListState.status === "DRAFT" ? "selected" : ""}>Draft</option>
+            </select>
+
             <button class="btn primary search-user-btn" id="userSearchBtn" type="button">Search</button>
             <button class="btn secondary" id="userResetBtn" type="button">Reset</button>
             <button class="btn secondary" id="userExportExcelBtn" type="button">Export Excel</button>
@@ -760,14 +811,13 @@ function buildExportData(users) {
       bindUserListEvents();
 
       try {
-        const users = await adminFetch(`/api/admin/users${buildUserListQuery()}`);
-        cachedUsers = Array.isArray(users) ? users : [];
+        cachedUsers = await loadUsersWithDrafts();
         renderUserListOnly();
       } catch (error) {
         console.error(error);
         const list = document.getElementById("userList");
         if (list) {
-          list.innerHTML = `<div class="empty">Gagal memuat data user dari backend.</div>`;
+          list.innerHTML = `<div class="empty">Gagal memuat data user atau draft: ${escapeHtml(error.message)}.</div>`;
         }
       }
     }
@@ -776,6 +826,7 @@ function buildExportData(users) {
       const searchInput = document.getElementById("userSearchInput");
       const fromDateInput = document.getElementById("userFromDate");
       const toDateInput = document.getElementById("userToDate");
+      const statusInput = document.getElementById("userStatusFilter");
       const searchBtn = document.getElementById("userSearchBtn");
       const resetBtn = document.getElementById("userResetBtn");
       const exportExcelBtn = document.getElementById("userExportExcelBtn");
@@ -784,11 +835,13 @@ function buildExportData(users) {
         userListState.keyword = String(searchInput?.value || "").trim();
         userListState.fromDate = fromDateInput?.value || "";
         userListState.toDate = toDateInput?.value || "";
+        userListState.status = statusInput?.value || "";
         userListState.page = 1;
         render();
       };
 
       searchBtn?.addEventListener("click", doSearch);
+      statusInput?.addEventListener("change", doSearch);
 
       searchInput?.addEventListener("keydown", event => {
         if (event.key === "Enter") {
@@ -816,6 +869,7 @@ function buildExportData(users) {
           keyword: "",
           fromDate: "",
           toDate: "",
+          status: "",
           page: 1
         };
 
