@@ -1197,6 +1197,7 @@ tr:last-child td { border-bottom: 0; }
 
 .user-filter-box {
   width: min(980px, 100%);
+  flex-wrap: wrap;
   grid-template-columns: minmax(260px, 1fr) 170px 170px auto auto;
 }
 
