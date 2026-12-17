@@ -761,7 +761,7 @@ function buildExportData(users) {
           </div>
         </section>
 
-        <section class="user-toolbar card">
+        <section class="user-toolbar user-list-toolbar card">
           <div>
             <h2>Data UMKM Hijau</h2>
             <p id="userShownCount">Memuat data user...</p>
@@ -795,9 +795,11 @@ function buildExportData(users) {
               <option value="DRAFT" ${userListState.status === "DRAFT" ? "selected" : ""}>Draft</option>
             </select>
 
-            <button class="btn primary search-user-btn" id="userSearchBtn" type="button">Search</button>
-            <button class="btn secondary" id="userResetBtn" type="button">Reset</button>
-            <button class="btn secondary" id="userExportExcelBtn" type="button">Export Excel</button>
+            <div class="user-filter-actions">
+              <button class="btn primary search-user-btn" id="userSearchBtn" type="button">Search</button>
+              <button class="btn secondary" id="userResetBtn" type="button">Reset</button>
+              <button class="btn secondary" id="userExportExcelBtn" type="button">Export Excel</button>
+            </div>
           </div>
         </section>
 
